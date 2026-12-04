@@ -98,6 +98,13 @@ export default function TabLayout() {
                 }}
             />
             <Tabs.Screen
+                name="collection"
+                options={{
+                    title: 'Collection',
+                    tabBarIcon: ({ color }) => <Ionicons name="albums" size={24} color={color} />,
+                }}
+            />
+            <Tabs.Screen
                 name="profile"
                 options={{
                     title: 'Profil',

@@ -69,6 +69,17 @@ Vocabulaire : voir [GLOSSARY.md](../GLOSSARY.md). Ce document décrit des décis
 - Page `/app` : présentation, installation (vers le bon magasin), liens légaux.
 - Fini quand : tests du calcul des dates et des rappels, parcours ajouter / voir / marquer fait sur un téléphone, `/app` répond.
 
+### 4 ter. Ma collection
+Décidé le 2026-12-04 (le nom « Pokédex » est une marque : il n'apparaît ni dans l'app ni dans les fiches des magasins).
+- Collection **strictement personnelle et locale** : sur le téléphone seulement, sans position GPS, sans partage, sans jamais prévenir le propriétaire de la plaque. L'écran le dit (« usage strictement personnel »). À faire relire dans la revue juridique.
+- **Une plaque ne s'ajoute qu'en la scannant** (pas de saisie à la main), pour que personne ne remplisse la collection au hasard.
+- Fiche : plaque, date de première fois, numéro de département facultatif (celui de la bande bleue, saisi par l'utilisateur), photo facultative du véhicule (rappel : ni personnes ni intérieur), note de 140 caractères maximum.
+- Nouveau scan d'une plaque déjà collectée : « déjà dans votre collection depuis le … », avec ajout de photo ou modification de la note. Les plaques de l'utilisateur ne sont pas ajoutées.
+- Objectif factuel, sans classement : compteur de départements notés (sur 101), grille de l'alphabet (première lettre de la plaque, A à Z) et badge « plaque provisoire » (WW). Le département n'est pas dans le numéro de plaque SIV : il vient de la saisie de l'utilisateur. Les formats anciens ou spéciaux (collection, diplomatique) ne sont pas reconnus par le lecteur de plaques actuel.
+- Pont vers la messagerie depuis une fiche : « Contacter ce conducteur » si la plaque a un compte, sinon « Inviter à installer Plaq'Up ».
+- Onglet « Collection » (cinq onglets au total, le maximum).
+- Fini quand : tests du module (ajout, doublon, plaques personnelles, note, photo, progression), parcours scan / ajout / fiche sur un téléphone.
+
 ### 5. Suivi et sauvegardes
 - Sentry dans le backend et dans l'app.
 - Sauvegardes de la base Postgres sur Railway.

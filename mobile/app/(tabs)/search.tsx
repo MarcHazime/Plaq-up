@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Modal, Image, Share } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Modal, Image, Share, Alert } from 'react-native';
 import { INSTALL_URL } from '../../constants/legal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect } from 'react';
@@ -11,6 +11,11 @@ import Scanner from '../../components/Scanner';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { formatPlate } from '../../utils/formatting';
+import { useAuth } from '../../context/auth';
+import { collection } from '../../collection/adapters';
+import { refreshOwnPlates } from '../../collection/own';
+import { sinceLabel } from '../../collection/collection';
+import type { Lookup } from '../../collection/types';
 
 export default function Search() {
     // Search screen component
@@ -21,6 +26,10 @@ export default function Search() {
     const [error, setError] = useState<string | null>(null); // Changed type to allow null
     const [notRegistered, setNotRegistered] = useState<string | null>(null); // plate searched without an account
     const router = useRouter();
+    const { user } = useAuth();
+    const [collected, setCollected] = useState<Lookup>({ status: 'invalid' });
+    // The plate read by the camera: only it can be added to the collection, as long as the field still shows it.
+    const [scanned, setScanned] = useState<string | null>(null);
 
     const [recentSearches, setRecentSearches] = useState<string[]>([]);
     const [showScanner, setShowScanner] = useState(false);
@@ -28,6 +37,25 @@ export default function Search() {
     useEffect(() => {
         loadRecentSearches();
     }, []);
+
+    useEffect(() => {
+        if (user) refreshOwnPlates(user.id, user.plate);
+    }, [user]);
+
+    // Tells whether the plate typed or scanned is already in the user's collection.
+    useEffect(() => {
+        let cancelled = false;
+        collection.lookup(plate).then(found => { if (!cancelled) setCollected(found); });
+        return () => { cancelled = true; };
+    }, [plate]);
+
+    const addToCollection = async () => {
+        if (!scanned || scanned !== plate) return;
+        const result = await collection.add(scanned);
+        if (result.status === 'added' || result.status === 'already') {
+            setCollected({ status: 'known', entry: result.entry });
+        }
+    };
 
     const loadRecentSearches = async () => {
         if (Platform.OS !== 'web') {
@@ -73,6 +101,12 @@ export default function Search() {
     const handleScan = (scannedPlate: string) => {
         setShowScanner(false);
         setPlate(formatPlate(scannedPlate));
+        setScanned(formatPlate(scannedPlate));
+        collection.lookup(scannedPlate).then(found => {
+            if (found.status === 'known') {
+                Alert.alert('Déjà dans votre collection', `Cette plaque est dans votre collection depuis le ${sinceLabel(found.entry.firstSeenAt)}.`);
+            }
+        });
         // Optional: auto-trigger search
         // handleSearch(); 
     };
@@ -126,6 +160,19 @@ export default function Search() {
                             </LinearGradient>
                         </TouchableOpacity>
                     </View>
+
+                    {collected.status === 'new' && scanned === plate ? (
+                        <TouchableOpacity style={styles.collectCard} onPress={addToCollection}>
+                            <Ionicons name="albums" size={22} color={COLORS.primary} />
+                            <Text style={styles.collectText}>Ajouter à ma collection</Text>
+                        </TouchableOpacity>
+                    ) : null}
+                    {collected.status === 'known' ? (
+                        <TouchableOpacity style={styles.collectCard} onPress={() => router.push('/(tabs)/collection')}>
+                            <Ionicons name="checkmark-circle" size={22} color={COLORS.success} />
+                            <Text style={styles.collectText}>Déjà dans votre collection depuis le {sinceLabel(collected.entry.firstSeenAt)}</Text>
+                        </TouchableOpacity>
+                    ) : null}
 
                     {notRegistered ? (
                         <View style={styles.errorContainer}>
@@ -303,6 +350,21 @@ const styles = StyleSheet.create({
         color: COLORS.error,
         marginLeft: SPACING.s,
         fontSize: 16,
+    },
+    collectCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.s,
+        backgroundColor: COLORS.surface,
+        padding: SPACING.m,
+        borderRadius: RADIUS.m,
+        marginTop: SPACING.m,
+        ...SHADOWS.small,
+    },
+    collectText: {
+        flex: 1,
+        color: COLORS.text,
+        fontWeight: '600',
     },
     resultCard: {
         backgroundColor: COLORS.surface,
