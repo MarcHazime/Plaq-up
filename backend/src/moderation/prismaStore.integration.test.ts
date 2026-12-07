@@ -88,4 +88,12 @@ describe.skipIf(!url)('Moderation on Postgres', () => {
         await moderation.report({ reporterId: 'me', messageId: m.id, reason: 'other' });
         expect(await moderation.stats()).toMatchObject({ users: 3, verifiedUsers: 3, messages: 1, messagesLast24h: 1, openReports: 1 });
     });
+
+    it('lists the accounts newest first with their plates, and the total', async () => {
+        await prisma.user.update({ where: { id: 'boss' }, data: { createdAt: new Date('2030-01-01T00:00:00Z') } });
+        const page = await moderation.listUsers(1);
+        expect(page.total).toBe(3);
+        expect(page.users[0]).toMatchObject({ id: 'boss', plates: ['ZZ-000-ZZ'], isAdmin: true });
+        expect(page.users.map(u => u.id)).toHaveLength(3);
+    });
 });

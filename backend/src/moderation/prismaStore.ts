@@ -127,6 +127,14 @@ export function createPrismaModerationStore(prisma: PrismaClient): ModerationSto
             return rows.map(adminUser);
         },
 
+        async listUsers(offset, limit) {
+            const [rows, total] = await Promise.all([
+                prisma.user.findMany({ orderBy: { createdAt: 'desc' }, skip: offset, take: limit, include: withPlates }),
+                prisma.user.count(),
+            ]);
+            return { users: rows.map(adminUser), total };
+        },
+
         async setSuspended(userId, at) {
             await prisma.user.update({ where: { id: userId }, data: { suspendedAt: at } });
         },

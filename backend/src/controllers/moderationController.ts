@@ -109,6 +109,14 @@ export const adminSearchUsers = async (req: Request, res: Response) => {
     }
 };
 
+export const adminListUsers = async (req: Request, res: Response) => {
+    try {
+        res.json(await moderation.listUsers(Number(req.query.page) || 1));
+    } catch (error) {
+        serverError(res, error);
+    }
+};
+
 export const adminSetSuspension = (suspend: boolean) => async (req: Request, res: Response) => {
     try {
         const result = suspend ? await moderation.suspendUser(req.params.id) : await moderation.unsuspendUser(req.params.id);

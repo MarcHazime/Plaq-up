@@ -88,6 +88,8 @@ export interface ModerationStore {
     closeOpenReportsAgainst(userId: string, status: Exclude<ReportStatus, 'open'>, at: Date, note: string | null): Promise<void>;
     getUser(id: string): Promise<AdminUser | null>;
     searchUsersByPlate(query: string, limit: number): Promise<AdminUser[]>;
+    /** Every account, newest first. */
+    listUsers(offset: number, limit: number): Promise<{ users: AdminUser[]; total: number }>;
     setSuspended(userId: string, at: Date | null): Promise<void>;
     counts(since24h: Date, since7d: Date): Promise<Stats>;
 }

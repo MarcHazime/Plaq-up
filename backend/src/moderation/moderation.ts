@@ -26,8 +26,12 @@ export interface Moderation {
     suspendUser(userId: string): Promise<SuspendResult>;
     unsuspendUser(userId: string): Promise<SuspendResult>;
     searchUsers(plateQuery: string): Promise<AdminUser[]>;
+    /** One page of every account, newest first. Pages start at 1. */
+    listUsers(page: number): Promise<{ users: AdminUser[]; total: number; page: number; pageSize: number }>;
     stats(): Promise<Stats>;
 }
+
+const USERS_PAGE_SIZE = 25;
 
 export interface ModerationEvents {
     /** Called after a Report is saved. Its failure never fails the report. */
@@ -125,6 +129,12 @@ export function createModeration({ store, events = {}, now = () => new Date() }:
         async searchUsers(plateQuery) {
             if (!plateQuery.replace(/[^A-Za-z0-9]/g, '')) return [];
             return store.searchUsersByPlate(plateQuery, 20);
+        },
+
+        async listUsers(page) {
+            const safePage = Number.isInteger(page) && page >= 1 ? page : 1;
+            const { users, total } = await store.listUsers((safePage - 1) * USERS_PAGE_SIZE, USERS_PAGE_SIZE);
+            return { users, total, page: safePage, pageSize: USERS_PAGE_SIZE };
         },
 
         stats() {

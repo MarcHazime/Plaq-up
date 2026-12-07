@@ -99,6 +99,11 @@ export class MemoryModerationStore implements ModerationStore {
             .slice(0, limit);
     }
 
+    async listUsers(offset: number, limit: number) {
+        const all = [...this.users.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        return { users: all.slice(offset, offset + limit), total: all.length };
+    }
+
     async setSuspended(userId: string, at: Date | null) {
         const u = this.users.get(userId);
         if (u) u.suspended = at !== null;

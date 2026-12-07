@@ -161,6 +161,22 @@ describe('suspending and reinstating users', () => {
         expect((await moderation.searchUsers('bb 222')).map(u => u.id)).toEqual(['bob']);
         expect((await moderation.searchUsers('')).length).toBe(0);
     });
+
+    it('lists every account newest first, 25 to a page', async () => {
+        const { moderation, store } = setup();
+        for (let i = 0; i < 30; i++) {
+            store.addUser({ id: `n${i}`, plates: [`AA-${100 + i}-AA`], createdAt: new Date(Date.UTC(2026, 5, 1, 0, i)) });
+        }
+        const first = await moderation.listUsers(1);
+        expect(first).toMatchObject({ total: 34, page: 1, pageSize: 25 });
+        expect(first.users).toHaveLength(25);
+        expect(first.users[0].id).toBe('n29'); // the newest
+        const second = await moderation.listUsers(2);
+        expect(second.users).toHaveLength(9);
+        expect((await moderation.listUsers(0)).page).toBe(1);
+        expect((await moderation.listUsers(Number.NaN)).page).toBe(1);
+        expect((await moderation.listUsers(99)).users).toEqual([]);
+    });
 });
 
 describe('stats', () => {

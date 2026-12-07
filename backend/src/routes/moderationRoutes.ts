@@ -18,5 +18,6 @@ adminRoutes.get('/reports', C.adminListReports);
 adminRoutes.post('/reports/:id/dismiss', C.adminDismissReport);
 adminRoutes.post('/reports/:id/suspend', C.adminSuspendFromReport);
 adminRoutes.get('/users', C.adminSearchUsers);
+adminRoutes.get('/users/list', C.adminListUsers);
 adminRoutes.post('/users/:id/suspend', C.adminSetSuspension(true));
 adminRoutes.post('/users/:id/unsuspend', C.adminSetSuspension(false));

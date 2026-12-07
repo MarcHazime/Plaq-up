@@ -178,9 +178,31 @@
     ]);
   }
 
+  // Without a search, the tab lists every account, newest first, 25 per page.
+  var usersPage = 1;
+  function loadUserList(page) {
+    usersPage = page;
+    call('GET', '/admin/users/list?page=' + page).then(function (r) {
+      var box = $('users'); box.textContent = '';
+      if (!r.users.length) box.appendChild(el('div', { class: 'empty', text: 'Aucun utilisateur.' }));
+      r.users.forEach(function (u) { box.appendChild(userCard(u)); });
+      var pages = Math.max(1, Math.ceil(r.total / r.pageSize));
+      var pager = $('user-pager'); pager.textContent = '';
+      var prev = el('button', { text: 'Précédent' }); prev.disabled = r.page <= 1;
+      var next = el('button', { text: 'Suivant' }); next.disabled = r.page >= pages;
+      prev.addEventListener('click', function () { loadUserList(r.page - 1); });
+      next.addEventListener('click', function () { loadUserList(r.page + 1); });
+      pager.appendChild(prev);
+      pager.appendChild(el('span', { class: 'meta', text: 'Page ' + r.page + ' / ' + pages + ' · ' + r.total + ' compte(s)' }));
+      pager.appendChild(next);
+      showError('');
+    }).catch(function (e) { showError(e.message); });
+  }
+
   function searchUsers() {
     var query = $('user-query').value.trim();
-    if (!query) { $('users').textContent = ''; return; }
+    if (!query) { loadUserList(usersPage); return; }
+    $('user-pager').textContent = '';
     call('GET', '/admin/users?plate=' + encodeURIComponent(query)).then(function (list) {
       var box = $('users'); box.textContent = '';
       if (!list.length) box.appendChild(el('div', { class: 'empty', text: 'Aucun utilisateur trouvé.' }));
@@ -196,6 +218,7 @@
       document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('active', x === b); });
       $('tab-reports').hidden = b.dataset.tab !== 'reports';
       $('tab-users').hidden = b.dataset.tab !== 'users';
+      if (b.dataset.tab === 'users') searchUsers();
     });
   });
 
