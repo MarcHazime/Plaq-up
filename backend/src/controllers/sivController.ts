@@ -47,7 +47,7 @@ export const scanPlate = async (req: Request, res: Response): Promise<void> => {
 
     } catch (error: any) {
         console.error('Scan Error:', error);
-        res.status(500).json({ error: error.message || 'Échec du scan de la plaque' });
+        res.status(500).json({ error: 'Échec du scan de la plaque' });
     }
 };
 
@@ -80,6 +80,7 @@ export const getVehicleInfo = async (req: Request, res: Response): Promise<void>
             registeredUser: registeredUser || null
         });
     } catch (error: any) {
-        res.status(500).json({ error: error.message || 'Échec de la récupération des détails du véhicule' });
+        console.error('Vehicle info error:', error);
+        res.status(500).json({ error: 'Échec de la récupération des détails du véhicule' });
     }
 };

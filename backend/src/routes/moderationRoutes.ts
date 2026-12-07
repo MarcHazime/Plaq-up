@@ -12,6 +12,8 @@ reportRoutes.post('/', C.reportMessage);
 export const adminRoutes = Router();
 adminRoutes.use(requireAuth, requireAdmin);
 adminRoutes.get('/stats', C.adminStats);
+adminRoutes.get('/signups', C.adminSignupsStatus);
+adminRoutes.post('/signups', C.adminSetSignups);
 adminRoutes.get('/reports', C.adminListReports);
 adminRoutes.post('/reports/:id/dismiss', C.adminDismissReport);
 adminRoutes.post('/reports/:id/suspend', C.adminSuspendFromReport);

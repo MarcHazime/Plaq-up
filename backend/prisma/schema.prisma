@@ -64,6 +64,13 @@ model UserBadge {
   @@id([userId, badgeId])
 }
 
+// A few server-wide switches, for instance whether signups are open.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
 model Vehicle {
   id        String   @id @default(uuid())
   plate     String   @unique

@@ -63,5 +63,13 @@ export function createPrismaAccountStore(prisma: PrismaClient): AccountStore {
                 prisma.user.delete({ where: { id } }),
             ]);
         },
+
+        async deleteUnverifiedBefore(date) {
+            // An unverified account never signed in, so it has no messages: the check is a safety net.
+            const result = await prisma.user.deleteMany({
+                where: { isVerified: false, createdAt: { lt: date }, sentMessages: { none: {} }, receivedMessages: { none: {} } },
+            });
+            return result.count;
+        },
     };
 }

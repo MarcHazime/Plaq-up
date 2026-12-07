@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { account } from '../account';
 import { passwordProblem } from '../account/password';
 import { signToken } from '../auth/token';
+import { guard } from '../guard';
 
 const serverError = (res: Response, context: string, error: unknown) => {
     console.error(`${context}:`, error);
@@ -16,17 +17,28 @@ const REGISTER_ERRORS = {
     email_taken: 'Email déjà enregistré',
     terms_not_accepted: "Vous devez accepter les conditions d'utilisation et la politique de confidentialité",
     email_failed: "Impossible d'envoyer l'email de vérification. Réessayez plus tard.",
+    too_soon: "Un email vient d'être envoyé à cette adresse. Patientez une minute avant de réessayer.",
 } as const;
 
 export const register = async (req: Request, res: Response) => {
     try {
+        const state = await guard().signups();
+        if (!state.open) {
+            return res.status(503).json({ error: "Les inscriptions sont momentanément fermées. Réessayez plus tard.", code: 'SIGNUPS_CLOSED' });
+        }
+
         const { plate, password, email, acceptTerms } = req.body;
         const result = await account().register({ plate, password, email, acceptTerms });
 
         if (!result.ok) {
-            if (result.reason === 'email_failed') console.error('Registration email failed:', result.detail);
-            return res.status(result.reason === 'email_failed' ? 502 : 400).json({ error: REGISTER_ERRORS[result.reason] });
+            if (result.reason === 'email_failed') {
+                console.error('Registration email failed:', result.detail);
+                await guard().record('email_failed');
+            }
+            const status = result.reason === 'email_failed' ? 502 : result.reason === 'too_soon' ? 429 : 400;
+            return res.status(status).json({ error: REGISTER_ERRORS[result.reason] });
         }
+        await guard().record('signup');
 
         res.status(201).json({
             message: 'Inscription réussie. Veuillez vérifier votre email.',
@@ -51,7 +63,9 @@ export const verifyEmail = async (req: Request, res: Response) => {
                 not_found: [404, 'Utilisateur introuvable'],
                 already_verified: [400, 'Compte déjà vérifié'],
                 invalid_code: [400, 'Code invalide ou expiré'],
+                too_many_attempts: [429, 'Trop d\'essais. Demandez un nouveau code ou réessayez dans 15 minutes.'],
             } as const;
+            if (result.reason === 'too_many_attempts') await guard().record('code_blocked');
             const [status, error] = known[result.reason];
             return res.status(status).json({ error });
         }
@@ -79,7 +93,9 @@ export const resendVerification = async (req: Request, res: Response) => {
                 already_verified: [400, 'Compte déjà vérifié'],
                 no_email: [400, 'Aucun email associé à ce compte'],
                 email_failed: [502, "Impossible d'envoyer le code. Réessayez plus tard."],
+                too_soon: [429, 'Un code vient d\'être envoyé. Patientez une minute avant d\'en demander un autre.'],
             } as const;
+            if (result.reason === 'email_failed') await guard().record('email_failed');
             const [status, error] = known[result.reason];
             return res.status(status).json({ error });
         }
@@ -108,6 +124,10 @@ export const login = async (req: Request, res: Response) => {
             if (result.reason === 'suspended') {
                 return res.status(403).json({ error: 'Votre compte est suspendu.', code: 'ACCOUNT_SUSPENDED' });
             }
+            if (result.reason === 'too_many_attempts') {
+                await guard().record('login_blocked');
+                return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 15 minutes.' });
+            }
             return res.status(401).json({ error: 'Identifiants invalides' });
         }
 
@@ -129,7 +149,10 @@ export const forgotPassword = async (req: Request, res: Response) => {
         if (!email) return res.status(400).json({ error: 'Email requis' });
 
         const result = await account().requestPasswordReset(email);
-        if (!result.ok) return res.status(502).json({ error: "Impossible d'envoyer l'email. Réessayez plus tard." });
+        if (!result.ok) {
+            await guard().record('email_failed');
+            return res.status(502).json({ error: "Impossible d'envoyer l'email. Réessayez plus tard." });
+        }
 
         res.json({ message: 'Si cet email existe, un code a été envoyé.' });
     } catch (error) {
@@ -144,6 +167,10 @@ export const resetPassword = async (req: Request, res: Response) => {
 
         const result = await account().resetPassword({ email, code, newPassword });
         if (!result.ok) {
+            if (result.reason === 'too_many_attempts') {
+                await guard().record('code_blocked');
+                return res.status(429).json({ error: 'Trop d\'essais. Demandez un nouveau code ou réessayez dans 15 minutes.' });
+            }
             const error = result.reason === 'weak_password' ? passwordProblem('') : 'Code invalide ou expiré';
             return res.status(400).json({ error });
         }

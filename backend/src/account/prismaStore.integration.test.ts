@@ -9,6 +9,8 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)('Account on Postgres', () => {
     let prisma: PrismaClient;
     let account: Account;
+    let clock = new Date('2026-01-10T10:00:00Z');
+    const advance = (ms: number) => { clock = new Date(clock.getTime() + ms); };
 
     beforeAll(async () => {
         prisma = new PrismaClient({ datasources: { db: { url } } });
@@ -16,6 +18,7 @@ describe.skipIf(!url)('Account on Postgres', () => {
             store: createPrismaAccountStore(prisma),
             mailer: { send: async () => {} },
             hasher: { hash: async p => `h:${p}`, compare: async (p, h) => h === `h:${p}` },
+            now: () => clock,
         });
         await prisma.$connect();
     });
@@ -43,6 +46,7 @@ describe.skipIf(!url)('Account on Postgres', () => {
 
     it('replaces an unverified account on a new registration', async () => {
         await account.register({ plate: 'AB-123-CD', password: 'password1', email: 'me@x.fr', acceptTerms: true });
+        advance(61 * 1000); // one signup email a minute per address
         const again = await account.register({ plate: 'AB-123-CD', password: 'password2', email: 'me@x.fr', acceptTerms: true });
         expect(again.ok).toBe(true);
         expect(await prisma.user.count()).toBe(1);
@@ -72,5 +76,21 @@ describe.skipIf(!url)('Account on Postgres', () => {
         expect(await prisma.block.count()).toBe(0);
         expect(await prisma.conversation.count()).toBe(0);
         expect(await prisma.user.findUnique({ where: { id: b } })).not.toBeNull();
+    });
+
+    it('purges old unverified accounts and keeps verified, recent and active ones', async () => {
+        const old = new Date('2025-12-01T00:00:00Z');
+        const make = (id: string, extra: Record<string, unknown>) =>
+            prisma.user.create({ data: { id, password: 'x', email: `${id}@x.fr`, ...extra } });
+        await make('old-unverified', { createdAt: old });
+        await make('old-verified', { createdAt: old, isVerified: true });
+        await make('recent-unverified', {});
+        await make('old-with-message', { createdAt: old });
+        await prisma.message.create({ data: { senderId: 'old-verified', receiverId: 'old-with-message', content: 'hi' } });
+
+        const store = createPrismaAccountStore(prisma);
+        expect(await store.deleteUnverifiedBefore(new Date('2026-01-01T00:00:00Z'))).toBe(1);
+        expect((await prisma.user.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(u => u.id))
+            .toEqual(['old-verified', 'old-with-message', 'recent-unverified']);
     });
 });

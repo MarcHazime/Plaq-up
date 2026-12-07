@@ -5,6 +5,7 @@ export class MemoryAccountStore implements AccountStore {
     users = new Map<string, AccountUser>();
     vehicles: { plate: string; userId: string }[] = [];
     private nextId = 1;
+    createdAt = new Map<string, Date>();
 
     async findById(id: string) {
         return this.users.get(id) ?? null;
@@ -36,6 +37,7 @@ export class MemoryAccountStore implements AccountStore {
             termsVersion: account.termsVersion,
         };
         this.users.set(user.id, user);
+        this.createdAt.set(user.id, new Date());
         this.vehicles.push({ plate: account.plate, userId: user.id });
         return user;
     }
@@ -52,5 +54,11 @@ export class MemoryAccountStore implements AccountStore {
 
     primaryPlateOf(userId: string) {
         return this.vehicles.find(v => v.userId === userId)?.plate ?? null;
+    }
+
+    async deleteUnverifiedBefore(date: Date) {
+        const old = [...this.users.values()].filter(u => !u.isVerified && (this.createdAt.get(u.id) ?? new Date()) < date);
+        for (const u of old) await this.delete(u.id);
+        return old.length;
     }
 }

@@ -62,6 +62,7 @@ export interface ChatStore {
 
 export type DenyReason =
     | 'empty'
+    | 'too_long'
     | 'invalid_image'
     | 'self'
     | 'unknown_receiver'

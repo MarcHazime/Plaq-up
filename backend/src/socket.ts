@@ -7,6 +7,7 @@ import { images } from './images';
 
 const DENIED: Record<DenyReason, string> = {
     empty: 'Message vide',
+    too_long: 'Message trop long (1000 caractères maximum)',
     invalid_image: "Cette image n'est plus disponible, renvoyez-la",
     self: 'Vous ne pouvez pas vous écrire à vous-même',
     unknown_receiver: 'Destinataire introuvable',

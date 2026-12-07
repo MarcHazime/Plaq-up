@@ -16,6 +16,9 @@ export const DEFAULT_CONFIG: ChatConfig = {
     enforceQuota: false,
 };
 
+/** Longest message: a conversation about a parked car, not a document. */
+export const MAX_MESSAGE_LENGTH = 1000;
+
 const DAY_MS = 24 * 3600 * 1000;
 
 export interface Chat {
@@ -48,8 +51,10 @@ export function createChat({ store, events = {}, now = () => new Date(), config 
 
     return {
         async send({ senderId, receiverId, content, imageId, relatedPlate }) {
-            const text = (content ?? '').trim();
+            const text = typeof content === 'string' ? content.trim() : '';
             if (!text && !imageId) return { ok: false, reason: 'empty' };
+            if (text.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: 'too_long' };
+            relatedPlate = typeof relatedPlate === 'string' ? relatedPlate.slice(0, 20) : null;
             if (senderId === receiverId) return { ok: false, reason: 'self' };
 
             if (imageId) {

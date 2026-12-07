@@ -17,6 +17,20 @@ export function account(): Account {
     }));
 }
 
+const UNVERIFIED_MAX_AGE = 7 * 24 * 3600 * 1000;
+
+/** Hourly: removes the accounts never verified after a week, so abandoned and fake signups do not pile up. */
+export function startAccountSweeper(intervalMs = 3600 * 1000) {
+    const sweep = () =>
+        account().purgeUnverified(UNVERIFIED_MAX_AGE).then(
+            n => n && console.log(`[account] removed ${n} unverified account(s)`),
+            error => console.error('[account] sweep failed:', error)
+        );
+    const timer = setInterval(sweep, intervalMs);
+    timer.unref();
+    setTimeout(sweep, 60 * 1000).unref();
+}
+
 /** Fails at startup, not at the first signup, when email is misconfigured. */
 export function assertAccountConfigured() {
     mailerFromEnv();

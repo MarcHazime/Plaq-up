@@ -88,3 +88,12 @@ C'est l'adresse partagée par le bouton « Partager le lien d'installation » de
 ## Alerte à chaque signalement
 
 Dès qu'un message est signalé, un email part vers `REPORT_ALERT_EMAIL` (variable Railway ; à défaut, l'adresse d'expédition `SMTP_FROM`, soit contact@plaq-up.fr). Il donne le motif, le compte signalé (plaque ou pseudo) et le lien vers `/admin/`. Il ne contient pas le message : les preuves restent dans la page d'administration. Si l'envoi échoue, le signalement est quand même enregistré. Le lien vient de `PUBLIC_BASE_URL`, ou à défaut du domaine public de Railway.
+
+## Anti-abus : journaux, alertes et frein sur les inscriptions
+- **Journaux** : le serveur écrit des lignes `[security] {...}` dans les logs Railway (inscription, échec d'email, requête refusée pour excès, connexion bloquée, code bloqué). Aucune adresse email, aucun mot de passe, aucune IP, aucun message. Dans Railway, filtrez les logs sur `[security]`.
+- **Frein automatique** : au-delà de 30 inscriptions en une heure ou de 250 en 24 heures (sous le quota d'emails gratuit de Brevo, 300 par jour), les inscriptions se ferment seules (message « momentanément fermées » dans l'app). Les comptes déjà inscrits ne sont pas touchés. L'état est gardé en base : un redémarrage ne les rouvre pas.
+- **Interrupteur** : en haut de la page `/admin/`, le bouton « Fermer / Rouvrir les inscriptions », avec les compteurs (inscriptions sur 1 h, emails en échec et requêtes refusées sur 10 min).
+- **Alertes par email** (à `REPORT_ALERT_EMAIL`, sinon `SMTP_FROM`), au plus une par type et par heure : inscriptions fermées par le frein, au moins 5 emails en échec en 10 minutes (quota Brevo atteint ?), au moins 100 requêtes refusées en 10 minutes.
+- **Limites** : un email d'inscription par minute et par adresse ; 20 inscriptions, renvois de code ou « mot de passe oublié » par heure et par adresse IP ; 30 échecs de connexion ou de code par 15 minutes et par IP ; 5 codes faux ou 10 mots de passe faux par compte, puis blocage de 15 minutes.
+- **Nettoyage** : les comptes jamais vérifiés sont supprimés après 7 jours (vérification toutes les heures).
+- **À régler soi-même** : alerte de quota dans Brevo, limite de dépenses dans Railway, alerte de facturation dans Cloudflare.

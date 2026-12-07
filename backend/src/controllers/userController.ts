@@ -89,6 +89,7 @@ export const updateUser = async (req: Request, res: Response) => {
                     not_found: [404, 'Utilisateur introuvable'],
                     wrong_password: [400, 'Mot de passe actuel incorrect'],
                     weak_password: [400, 'Le mot de passe doit contenir au moins 8 caractères'],
+                    too_many_attempts: [429, 'Trop de tentatives. Réessayez dans 15 minutes.'],
                 } as const;
                 const [status, error] = known[result.reason];
                 return res.status(status).json({ error });

@@ -53,9 +53,18 @@ describe('send: basic delivery', () => {
         expect(events.messageSent).not.toHaveBeenCalled();
     });
 
+    it('accepts a message of the maximum length and cuts an absurd related plate', async () => {
+        const { chat } = setup();
+        const r = await chat.send({ senderId: 'me', receiverId: 'bob', content: 'x'.repeat(1000), relatedPlate: 'P'.repeat(500) });
+        expect(r.ok).toBe(true);
+        if (r.ok) expect(r.message.relatedPlate).toHaveLength(20);
+    });
+
     it('refuses an empty message', async () => {
         const { chat, store } = setup();
         expect(await chat.send({ senderId: 'me', receiverId: 'bob', content: '   ' })).toEqual({ ok: false, reason: 'empty' });
+        expect(await chat.send({ senderId: 'me', receiverId: 'bob', content: 42 as unknown as string })).toEqual({ ok: false, reason: 'empty' });
+        expect(await chat.send({ senderId: 'me', receiverId: 'bob', content: 'x'.repeat(1001) })).toEqual({ ok: false, reason: 'too_long' });
         expect(store.openedRecords()).toHaveLength(0);
     });
 

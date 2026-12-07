@@ -92,12 +92,14 @@ describe('register', () => {
     });
 
     it('lets a new registration replace an unverified one for the same plate or email', async () => {
-        const { account, store } = setup();
+        const { account, store, advance } = setup();
         await account.register(signup); // never verified
+        advance(61 * 1000); // one signup email a minute per address
         const again = await account.register({ ...signup, password: 'another-pass' });
         expect(again.ok).toBe(true);
         expect(store.users.size).toBe(1);
 
+        advance(61 * 1000);
         const byEmail = await account.register({ ...signup, plate: 'ZZ-999-ZZ' });
         expect(byEmail.ok).toBe(true);
         expect(store.users.size).toBe(1);
@@ -263,6 +265,7 @@ describe('deleteAccount', () => {
         await s.account.deleteAccount(r.userId);
         expect(s.store.users.size).toBe(0);
         expect(s.store.vehicles).toHaveLength(0);
+        s.advance(61 * 1000);
         expect((await s.account.register(signup)).ok).toBe(true);
     });
 });
@@ -287,5 +290,129 @@ describe('terms update', () => {
         expect(await s.account.hasAcceptedCurrentTerms(r.userId)).toBe(true);
         expect(await s.account.acceptTerms('ghost')).toBe(false);
         expect(await s.account.hasAcceptedCurrentTerms('ghost')).toBe(false);
+    });
+});
+
+describe('guessing and flooding', () => {
+    const MIN = 60 * 1000;
+
+    it('burns the verification code after five wrong tries, even for the right code afterwards', async () => {
+        const s = setup();
+        const r = await s.account.register(signup);
+        if (!r.ok) throw new Error();
+        const code = s.lastCode();
+        for (let i = 0; i < 4; i++) expect(await s.account.verifyEmail(r.userId, '000000')).toEqual({ ok: false, reason: 'invalid_code' });
+        expect(await s.account.verifyEmail(r.userId, '000000')).toEqual({ ok: false, reason: 'invalid_code' });
+        expect(await s.account.verifyEmail(r.userId, code)).toEqual({ ok: false, reason: 'too_many_attempts' });
+        s.advance(16 * MIN);
+        expect(await s.account.verifyEmail(r.userId, code)).toEqual({ ok: false, reason: 'invalid_code' }); // burnt
+        s.advance(MIN);
+        expect(await s.account.resendCode(r.userId)).toEqual({ ok: true });
+        expect(await s.account.verifyEmail(r.userId, s.lastCode())).toMatchObject({ ok: true });
+    });
+
+    it('burns the reset code after five wrong tries', async () => {
+        const s = setup();
+        await verifiedUser(s);
+        await s.account.requestPasswordReset('me@x.fr');
+        const code = s.lastCode();
+        for (let i = 0; i < 5; i++) await s.account.resetPassword({ email: 'me@x.fr', code: '000000', newPassword: 'brand-new-pass' });
+        expect(await s.account.resetPassword({ email: 'me@x.fr', code, newPassword: 'brand-new-pass' })).toEqual({ ok: false, reason: 'too_many_attempts' });
+        s.advance(16 * MIN);
+        expect(await s.account.resetPassword({ email: 'me@x.fr', code, newPassword: 'brand-new-pass' })).toEqual({ ok: false, reason: 'invalid_code' });
+        expect((await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).ok).toBe(true);
+    });
+
+    it('blocks a plate after ten wrong passwords, then lets it back in', async () => {
+        const s = setup();
+        await verifiedUser(s);
+        for (let i = 0; i < 10; i++) await s.account.login({ plate: 'AB-123-CD', password: 'wrong-pass' });
+        expect(await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).toEqual({ ok: false, reason: 'too_many_attempts' });
+        s.advance(16 * MIN);
+        expect((await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).ok).toBe(true);
+    });
+
+    it('does not count the failures of one plate against another', async () => {
+        const s = setup();
+        await verifiedUser(s);
+        for (let i = 0; i < 10; i++) await s.account.login({ plate: 'ZZ-999-ZZ', password: 'wrong-pass' });
+        expect((await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).ok).toBe(true);
+    });
+
+    it('a good login forgets earlier failures', async () => {
+        const s = setup();
+        await verifiedUser(s);
+        for (let i = 0; i < 9; i++) await s.account.login({ plate: 'AB-123-CD', password: 'wrong-pass' });
+        expect((await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).ok).toBe(true);
+        for (let i = 0; i < 9; i++) await s.account.login({ plate: 'AB-123-CD', password: 'wrong-pass' });
+        expect((await s.account.login({ plate: 'AB-123-CD', password: 'password1' })).ok).toBe(true);
+    });
+
+    it('limits guesses of the current password when changing it', async () => {
+        const s = setup();
+        const r = await verifiedUser(s);
+        for (let i = 0; i < 10; i++) await s.account.changePassword(r.userId, 'wrong-pass', 'brand-new-pass');
+        expect(await s.account.changePassword(r.userId, 'password1', 'brand-new-pass')).toEqual({ ok: false, reason: 'too_many_attempts' });
+    });
+
+    it('sends at most one code a minute to the same account', async () => {
+        const s = setup();
+        const r = await s.account.register(signup);
+        if (!r.ok) throw new Error();
+        expect(await s.account.resendCode(r.userId)).toEqual({ ok: true });
+        expect(await s.account.resendCode(r.userId)).toEqual({ ok: false, reason: 'too_soon' });
+        s.advance(MIN);
+        expect(await s.account.resendCode(r.userId)).toEqual({ ok: true });
+    });
+
+    it('sends at most one reset email a minute, and says nothing about it', async () => {
+        const s = setup();
+        await verifiedUser(s);
+        const before = s.sent.length;
+        expect(await s.account.requestPasswordReset('me@x.fr')).toEqual({ ok: true });
+        expect(await s.account.requestPasswordReset('me@x.fr')).toEqual({ ok: true });
+        expect(s.sent.length).toBe(before + 1);
+    });
+
+    it('rejects a non-string code without crashing', async () => {
+        const s = setup();
+        const r = await s.account.register(signup);
+        if (!r.ok) throw new Error();
+        expect(await s.account.verifyEmail(r.userId, 123456 as unknown as string)).toEqual({ ok: false, reason: 'invalid_code' });
+    });
+});
+
+describe('signup flooding and abandoned accounts', () => {
+    const MIN = 60 * 1000;
+
+    it('sends one signup email a minute to the same address', async () => {
+        const s = setup();
+        await s.account.register(signup);
+        expect(await s.account.register({ ...signup, plate: 'ef456gh' })).toEqual({ ok: false, reason: 'too_soon' });
+        expect(s.sent).toHaveLength(1);
+        s.advance(MIN);
+        expect((await s.account.register({ ...signup, plate: 'ef456gh' })).ok).toBe(true);
+    });
+
+    it('lets the user retry at once when the email could not be sent', async () => {
+        const s = setup();
+        (s.mailer.send as any).mockRejectedValueOnce(new Error('down'));
+        expect(await s.account.register(signup)).toMatchObject({ ok: false, reason: 'email_failed' });
+        expect((await s.account.register(signup)).ok).toBe(true);
+    });
+
+    it('removes accounts never verified after the maximum age, and only those', async () => {
+        const s = setup();
+        const old = await s.account.register(signup);
+        const verified = await verifiedUser(s, { plate: 'ef456gh', email: 'v@x.fr' });
+        const fresh = await s.account.register({ ...signup, plate: 'ij789kl', email: 'f@x.fr' });
+        if (!old.ok || !fresh.ok) throw new Error();
+        s.store.createdAt.set(old.userId, new Date('2025-12-01T00:00:00Z'));
+        s.store.createdAt.set(verified.userId, new Date('2025-12-01T00:00:00Z'));
+
+        expect(await s.account.purgeUnverified(7 * 24 * HOUR)).toBe(1);
+        expect(s.store.users.has(old.userId)).toBe(false);
+        expect(s.store.users.has(verified.userId)).toBe(true);
+        expect(s.store.users.has(fresh.userId)).toBe(true);
     });
 });

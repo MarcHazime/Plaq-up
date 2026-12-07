@@ -1,3 +1,4 @@
+import { guard } from '../guard';
 import { Request, Response } from 'express';
 import { moderation } from '../moderation';
 import { images } from '../images';
@@ -116,6 +117,24 @@ export const adminSetSuspension = (suspend: boolean) => async (req: Request, res
             return res.status(status).json({ error });
         }
         res.json({ ok: true });
+    } catch (error) {
+        serverError(res, error);
+    }
+};
+
+export const adminSignupsStatus = async (_req: Request, res: Response) => {
+    try {
+        res.json(await guard().status());
+    } catch (error) {
+        serverError(res, error);
+    }
+};
+
+export const adminSetSignups = async (req: Request, res: Response) => {
+    if (typeof req.body?.open !== 'boolean') return res.status(400).json({ error: 'Valeur invalide' });
+    try {
+        await guard().setSignups(req.body.open);
+        res.json(await guard().status());
     } catch (error) {
         serverError(res, error);
     }

@@ -41,7 +41,7 @@
 
   function enter() {
     $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false;
-    loadStats(); loadReports();
+    loadSignups(); loadStats(); loadReports();
   }
 
   $('login-form').addEventListener('submit', function (event) {
@@ -61,6 +61,26 @@
   });
 
   $('logout').addEventListener('click', function () { signOut(''); });
+
+  // ---- Signups: status, and the switch that closes or reopens them ----
+  function loadSignups() {
+    call('GET', '/admin/signups').then(function (s) {
+      var box = $('signups'); box.textContent = '';
+      var open = s.signups.open;
+      var why = open ? 'ouvertes'
+        : s.signups.reason === 'brake' ? 'fermées automatiquement (trop d\'inscriptions)' : 'fermées par vous';
+      box.appendChild(el('h3', { text: 'Inscriptions : ' + why }));
+      box.appendChild(el('p', { class: 'meta', text:
+        s.signupsLastHour + ' inscription(s) sur la dernière heure (plafond ' + s.maxSignupsPerHour + '), ' +
+        s.signupsLastDay + ' sur 24 h (plafond ' + s.maxSignupsPerDay + ') · ' +
+        s.emailFailuresLast10Min + ' email(s) en échec et ' + s.rateLimitedLast10Min + ' requête(s) refusée(s) sur les 10 dernières minutes' }));
+      var button = el('button', { class: open ? 'danger' : 'primary', text: open ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions' });
+      button.addEventListener('click', function () {
+        call('POST', '/admin/signups', { open: !open }).then(loadSignups).catch(function (e) { showError(e.message); });
+      });
+      box.appendChild(button);
+    }).catch(function (e) { showError(e.message); });
+  }
 
   // ---- Stats ----
   var STATS = [
