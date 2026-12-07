@@ -15,6 +15,7 @@ export default function Profile() {
     const [pseudo, setPseudo] = useState('');
     const [savedPseudo, setSavedPseudo] = useState('');
     const [acceptNewContacts, setAcceptNewContacts] = useState(true);
+    const [showBadges, setShowBadges] = useState(false);
     const [savedAccept, setSavedAccept] = useState(true);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -41,8 +42,24 @@ export default function Profile() {
             setSavedPseudo(settings.pseudo || '');
             setAcceptNewContacts(settings.acceptNewContacts);
             setSavedAccept(settings.acceptNewContacts);
+            api.getMyBadges(user.id).then(b => setShowBadges(b.show), () => undefined);
         } catch (error) {
             console.error('Failed to load settings:', error);
+        }
+    };
+
+    // Applied at once: showing the badges to the people who find you is a choice, not a form field.
+    const toggleShowBadges = async (value: boolean) => {
+        if (!user) return;
+        setShowBadges(value);
+        try {
+            const mine = await api.getMyBadges(user.id);
+            const earned = mine.badges.filter(b => b.earnedAt).map(b => b.id);
+            const displayed = value && mine.displayed.length === 0 ? earned.slice(0, 3) : undefined;
+            await api.updateBadgeSettings(user.id, { show: value, ...(displayed ? { displayed } : {}) });
+        } catch (error: any) {
+            setShowBadges(!value);
+            Alert.alert('Erreur', error.message);
         }
     };
 
@@ -234,6 +251,11 @@ export default function Profile() {
                     <View style={styles.switchRow}>
                         <Text style={[styles.label, { flex: 1, marginBottom: 0 }]}>Accepter les nouvelles conversations</Text>
                         <Switch value={acceptNewContacts} onValueChange={setAcceptNewContacts} />
+                    </View>
+
+                    <View style={styles.switchRow}>
+                        <Text style={[styles.label, { flex: 1, marginBottom: 0 }]}>Afficher mes hauts faits aux autres</Text>
+                        <Switch value={showBadges} onValueChange={toggleShowBadges} />
                     </View>
 
                     <Text style={styles.label}>Mot de passe actuel</Text>

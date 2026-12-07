@@ -22,6 +22,7 @@ function RootLayout() {
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="terms" />
+                <Stack.Screen name="badges" options={{ headerShown: true, title: 'Hauts faits' }} />
             </Stack>
         </AuthProvider>
     );

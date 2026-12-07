@@ -13,6 +13,8 @@ router.post('/:userId/vehicles', requireSelf('userId'), UserController.addVehicl
 router.delete('/:userId/vehicles/:id', requireSelf('userId'), UserController.deleteVehicle);
 
 router.get('/search', UserController.searchUser); // ?plate=AA-123-BB
+router.get('/:id/badges', requireSelf('id'), UserController.getBadges);
+router.put('/:id/badges/settings', requireSelf('id'), UserController.updateBadgeSettings);
 router.get('/:id/settings', requireSelf('id'), UserController.getSettings);
 router.get('/:id', getUserById);
 router.put('/:id', requireSelf('id'), updateUser);

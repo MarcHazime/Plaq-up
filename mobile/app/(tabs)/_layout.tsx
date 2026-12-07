@@ -6,6 +6,7 @@ import { api } from '../../services/api';
 import { COLORS } from '../../constants/theme';
 import { useAuth } from '../../context/auth';
 import { socket } from '../../services/socket';
+import { syncPublicBadges } from '../../badges/announce';
 
 export default function TabLayout() {
     const router = useRouter();
@@ -32,6 +33,11 @@ export default function TabLayout() {
         checkUnread();
         const interval = setInterval(checkUnread, 5000);
         return () => clearInterval(interval);
+    }, [user]);
+
+    // Records and announces the public badges earned since the last visit.
+    useEffect(() => {
+        if (user) syncPublicBadges(user.id);
     }, [user]);
 
     const handleLogout = () => {

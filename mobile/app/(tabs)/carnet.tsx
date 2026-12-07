@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { useAuth } from '../../context/auth';
+import { recordBadge } from '../../badges/announce';
 import { api } from '../../services/api';
 import { carnet, parking } from '../../carnet/adapters';
 import { inspectionDue, proposedNextDate } from '../../carnet/carnet';
@@ -75,6 +76,7 @@ export default function Carnet() {
             return Alert.alert('Échéance', result.reason === 'label_required' ? "Donnez un nom à l'échéance." : 'Date invalide.');
         }
         setAdding(false);
+        recordBadge('deadline_added');
         if (!result.remindersOn) {
             Alert.alert('Rappels désactivés', "L'échéance est enregistrée, mais les notifications sont refusées. Autorisez-les dans les réglages du téléphone pour être prévenu.");
         }
@@ -88,7 +90,7 @@ export default function Carnet() {
             next ? `Prochaine échéance proposée : ${toFrench(next)}.` : 'Cette échéance sera retirée du carnet.',
             [
                 { text: 'Annuler', style: 'cancel' },
-                { text: next ? 'Valider' : 'Retirer', onPress: async () => { await carnet.markDone(d.id); refresh(); } },
+                { text: next ? 'Valider' : 'Retirer', onPress: async () => { await carnet.markDone(d.id); recordBadge('deadline_done'); refresh(); } },
             ]
         );
     };
@@ -105,6 +107,7 @@ export default function Carnet() {
             return Alert.alert('Position indisponible', "Autorisez la localisation pendant l'utilisation de l'app dans les réglages du téléphone, puis réessayez.");
         }
         setSpot(result.spot);
+        recordBadge('parked');
     };
 
     return (

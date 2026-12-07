@@ -12,6 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { formatPlate } from '../../utils/formatting';
 import { useAuth } from '../../context/auth';
+import BadgeChips from '../../components/BadgeChips';
+import { checkBadges, recordBadge } from '../../badges/announce';
 import { collection } from '../../collection/adapters';
 import { refreshOwnPlates } from '../../collection/own';
 import { sinceLabel } from '../../collection/collection';
@@ -54,6 +56,7 @@ export default function Search() {
         const result = await collection.add(scanned);
         if (result.status === 'added' || result.status === 'already') {
             setCollected({ status: 'known', entry: result.entry });
+            if (result.status === 'added') checkBadges();
         }
     };
 
@@ -184,9 +187,12 @@ export default function Search() {
                                 </Text>
                                 <TouchableOpacity
                                     style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: COLORS.primary, borderRadius: RADIUS.m, paddingHorizontal: 16, paddingVertical: 10 }}
-                                    onPress={() => Share.share({
-                                        message: `Je voulais te contacter au sujet de ta voiture (${notRegistered}). Installe Plaq'Up pour recevoir mon message : ${INSTALL_URL}`,
-                                    })}
+                                    onPress={async () => {
+                                        const shared = await Share.share({
+                                            message: `Je voulais te contacter au sujet de ta voiture (${notRegistered}). Installe Plaq'Up pour recevoir mon message : ${INSTALL_URL}`,
+                                        });
+                                        if (shared.action === Share.sharedAction) recordBadge('invite_shared');
+                                    }}
                                 >
                                     <Text style={{ color: COLORS.surface, fontWeight: 'bold' }}>Partager le lien d'installation</Text>
                                 </TouchableOpacity>
@@ -213,6 +219,8 @@ export default function Search() {
                                         <Text style={styles.plateText}>{vehicle.data?.immatriculation || resultPlate}</Text>
                                     </View>
                                 </View>
+
+                                <BadgeChips ids={vehicle.registeredUser.badges} owner={vehicle.data?.immatriculation || resultPlate} />
 
                                 <View style={styles.detailsContainer}>
                                     <View style={styles.detailRow}>

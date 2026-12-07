@@ -102,7 +102,7 @@ export function createCollection(deps: CollectionDeps) {
             letters[e.plate[0]] = true;
             if (e.plate.startsWith('WW')) temporary++;
         }
-        return { total: entries.length, letters, lettersFound: Object.values(letters).filter(Boolean).length, temporary, departments: [...departments].sort() };
+        return { total: entries.length, letters, lettersFound: Object.values(letters).filter(Boolean).length, temporary, departments: [...departments].sort(), photos: entries.filter(e => e.photoUri).length, notes: entries.filter(e => e.note).length };
     }
 
     return { lookup, add, update, remove, list, progress };

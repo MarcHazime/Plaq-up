@@ -7,6 +7,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/theme';
 import { useAuth } from '../../context/auth';
 import { api } from '../../services/api';
+import { checkBadges, recordBadge } from '../../badges/announce';
+import { localBadges } from '../../badges/adapters';
+import { PRIVATE_BADGES } from '../../badges/catalog';
 import { INSTALL_URL } from '../../constants/legal';
 import { collection } from '../../collection/adapters';
 import { refreshOwnPlates } from '../../collection/own';
@@ -15,7 +18,7 @@ import { NOTE_MAX } from '../../collection/types';
 import type { CollectionEntry, Progress } from '../../collection/types';
 import { parseDepartment, DEPARTMENT_TOTAL } from '../../collection/department';
 
-const EMPTY: Progress = { total: 0, letters: {}, lettersFound: 0, temporary: 0, departments: [] };
+const EMPTY: Progress = { total: 0, letters: {}, lettersFound: 0, temporary: 0, departments: [], photos: 0, notes: 0 };
 
 export default function Collection() {
     const { user } = useAuth();
@@ -25,6 +28,7 @@ export default function Collection() {
     const [selected, setSelected] = useState<CollectionEntry | null>(null);
     const [note, setNote] = useState('');
     const [department, setDepartment] = useState('');
+    const [unlocked, setUnlocked] = useState(0);
 
     const refresh = useCallback(async () => {
         if (user) await refreshOwnPlates(user.id, user.plate);
@@ -32,6 +36,8 @@ export default function Collection() {
         setEntries(list);
         setProgress(await collection.progress());
         setSelected(current => (current ? list.find(e => e.id === current.id) ?? null : null));
+        await checkBadges();
+        setUnlocked((await localBadges.list()).filter(b => b.unlockedAt).length);
     }, [user]);
 
     useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
@@ -96,14 +102,23 @@ export default function Collection() {
         } catch {
             return Alert.alert('Connexion', 'Impossible de vérifier la plaque pour le moment. Réessayez plus tard.');
         }
-        Share.share({
+        const shared = await Share.share({
             message: `Je voulais te contacter au sujet de ta voiture (${selected.plate}). Installe Plaq'Up pour recevoir mon message : ${INSTALL_URL}`,
         });
+        if (shared.action === Share.sharedAction) recordBadge('invite_shared');
     };
 
     return (
         <SafeAreaView style={styles.container} edges={['bottom']}>
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+                <TouchableOpacity style={styles.card} onPress={() => router.push('/badges')}>
+                    <View style={styles.badgesRow}>
+                        <Ionicons name="trophy" size={22} color={COLORS.primary} />
+                        <Text style={[styles.cardTitle, { flex: 1 }]}>Hauts faits : {unlocked} / {PRIVATE_BADGES.length}</Text>
+                        <Ionicons name="chevron-forward" size={20} color={COLORS.textSecondary} />
+                    </View>
+                </TouchableOpacity>
+
                 <View style={styles.card}>
                     <Text style={styles.cardTitle}>{progress.total} plaque{progress.total > 1 ? 's' : ''} croisée{progress.total > 1 ? 's' : ''}</Text>
                     <Text style={styles.muted}>Alphabet : {progress.lettersFound} / 26 premières lettres{progress.temporary > 0 ? ` · ${progress.temporary} plaque${progress.temporary > 1 ? 's' : ''} provisoire${progress.temporary > 1 ? 's' : ''}` : ''}</Text>
@@ -215,6 +230,7 @@ const styles = StyleSheet.create({
     card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.m, padding: SPACING.m, gap: SPACING.s, ...SHADOWS.small },
     cardTitle: { fontSize: 17, fontWeight: 'bold', color: COLORS.text },
     muted: { color: COLORS.textSecondary, fontSize: 14 },
+    badgesRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.s },
     hint: { color: COLORS.textSecondary, fontSize: 12 },
     letters: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     letter: { width: 24, height: 24, borderRadius: 6, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center' },

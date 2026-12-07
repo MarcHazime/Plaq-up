@@ -1,3 +1,4 @@
+import BadgeChips from '../../components/BadgeChips';
 import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform, Image, ActivityIndicator, Alert, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -22,7 +23,7 @@ export default function Chat() {
     const flatListRef = useRef<FlatList>(null);
     const router = useRouter();
 
-    const { messages, partnerName: partnerPlate, isBlockedByMe, isBlockedByPartner, setIsBlockedByMe, reload: loadHistory, addPending } = useChatThread({
+    const { messages, partnerName: partnerPlate, partnerBadges, isBlockedByMe, isBlockedByPartner, setIsBlockedByMe, reload: loadHistory, addPending } = useChatThread({
         userId: user?.id,
         partnerId: id,
         relatedPlate,
@@ -203,6 +204,7 @@ export default function Chat() {
                     <Text style={styles.headerSubtitle}>
                         {partnerPlate ? `avec ${partnerPlate}` : 'En ligne'}
                     </Text>
+                    <BadgeChips ids={partnerBadges} owner={partnerPlate} />
                 </View>
                 <TouchableOpacity onPress={handleOptions} style={{ padding: 8 }}>
                     <Ionicons name="ellipsis-vertical" size={24} color={COLORS.text} />

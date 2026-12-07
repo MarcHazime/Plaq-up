@@ -5,6 +5,14 @@ export { ApiError };
 
 type ReportReason = 'harassment' | 'spam' | 'inappropriate' | 'other';
 
+export interface MyBadges {
+    badges: { id: string; earnedAt: string | null; progress: { current: number; target: number } | null }[];
+    show: boolean;
+    displayed: string[];
+    /** Earned for the first time by this call. */
+    newlyEarned: string[];
+}
+
 export interface Settings {
     email: string | null;
     pseudo: string | null;
@@ -34,6 +42,12 @@ export const api = {
         request('/auth/reset-password', { method: 'POST', json: { email, code, newPassword }, failure: 'Reset failed' }),
 
     getSettings: (userId: string) => request<Settings>(`/users/${userId}/settings`, { failure: 'Failed to fetch settings' }),
+
+    /** The user's public badges, as the server computes them. Records the ones just earned. */
+    getMyBadges: (userId: string) => request<MyBadges>(`/users/${userId}/badges`, { failure: 'Failed to fetch badges' }),
+
+    updateBadgeSettings: (userId: string, data: { show?: boolean; displayed?: string[] }) =>
+        request(`/users/${userId}/badges/settings`, { method: 'PUT', json: data, failure: 'Failed to update badge settings' }),
 
     acceptTerms: (userId: string) => request(`/users/${userId}/accept-terms`, { method: 'POST', failure: 'Failed to accept the terms' }),
 

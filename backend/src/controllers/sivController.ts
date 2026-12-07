@@ -3,6 +3,7 @@ import { getVehicleDetails } from '../services/sivService';
 import { extractPlateFromImage } from '../services/ocrService';
 import { prisma } from '../db';
 import * as Plate from '../domain/plate';
+import { badges } from '../badges';
 
 
 interface MulterRequest extends Request {
@@ -34,7 +35,8 @@ export const scanPlate = async (req: Request, res: Response): Promise<void> => {
 
         const registeredUser = vehicle && vehicle.user ? {
             id: vehicle.user.id,
-            plate: vehicle.plate
+            plate: vehicle.plate,
+            badges: await badges.publicOf(vehicle.user.id),
         } : null;
 
         res.json({
@@ -69,7 +71,8 @@ export const getVehicleInfo = async (req: Request, res: Response): Promise<void>
 
         const registeredUser = vehicle && vehicle.user ? {
             id: vehicle.user.id,
-            plate: vehicle.plate
+            plate: vehicle.plate,
+            badges: await badges.publicOf(vehicle.user.id),
         } : null;
 
         res.json({

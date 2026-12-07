@@ -80,6 +80,16 @@ Décidé le 2026-12-04 (le nom « Pokédex » est une marque : il n'apparaît ni
 - Onglet « Collection » (cinq onglets au total, le maximum).
 - Fini quand : tests du module (ajout, doublon, plaques personnelles, note, photo, progression), parcours scan / ajout / fiche sur un téléphone.
 
+### 4 quater. Hauts faits
+Décidé le 2026-12-07. Les deux lots (téléphone et serveur) sont livrés ensemble.
+- Jalons simples, sans série quotidienne, sans course, sans classement. Un haut fait obtenu reste acquis, même si ce qui l'a fait gagner est supprimé. Un message dans l'app à l'obtention, aucune notification.
+- **Privés (calculés sur le téléphone, jamais visibles par les autres)** : Première plaque, Collectionneur (10), Passionné (50), Alphabet 5 / 13 / 26, Voyageur (10 départements), Photographe, Chroniqueur, Provisoire (WW), Prévoyant, En règle, Bon repère, Ambassadeur. Trois secrets : Alphabet complet, Provisoire, Ambassadeur.
+- **Publics (vérifiés par le serveur)** : Bienvenue (compte vérifié), Premier contact, ancienneté 1 mois / 6 mois / 1 an, Voisin serviable (répondre à 1 / 5 / 20 messages reçus, une série de messages comptant une fois). Aucun haut fait ne récompense le nombre de messages envoyés.
+- L'affichage aux autres est **désactivé par défaut** : interrupteur « Afficher mes hauts faits aux autres » dans Profil, proposé à l'obtention du premier haut fait public. L'utilisateur choisit jusqu'à trois hauts faits, visibles sous le pseudo de la personne qui trouve sa plaque (Recherche) et en haut de la conversation. Rien de ce qui vient de la collection n'est public.
+- Données serveur : liste des hauts faits publics obtenus et réglage d'affichage, supprimés avec le compte. Politique de confidentialité mise à jour.
+- Écran « Hauts faits » ouvert depuis l'onglet Collection, deux sections : visibles par les autres / privés.
+- Fini quand : tests des règles (téléphone et serveur), parcours obtenir / annoncer / afficher sur deux téléphones.
+
 ### 5. Suivi et sauvegardes
 - Sentry dans le backend et dans l'app.
 - Sauvegardes de la base Postgres sur Railway.

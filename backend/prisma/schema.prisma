@@ -24,6 +24,10 @@ model User {
   termsAcceptedAt   DateTime?
   termsVersion      String?
 
+  // Public badges: off until the user chooses to show up to three of them to the people who find them.
+  showBadges        Boolean   @default(false)
+  displayedBadges   String[]  @default([])
+
   isVerified        Boolean   @default(false)
   verificationToken String?
   verificationExpires DateTime?
@@ -44,8 +48,20 @@ model User {
 
   images          Image[]
 
+  badges          UserBadge[]
+
   reportsMade     Report[] @relation("ReportsMade")
   reportsReceived Report[] @relation("ReportsReceived")
+}
+
+// A public badge a User has earned. Once earned it stays, even if what earned it is later deleted.
+model UserBadge {
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  @@id([userId, badgeId])
 }
 
 model Vehicle {

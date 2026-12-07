@@ -19,6 +19,7 @@ interface Options {
 export function useChatThread({ userId, partnerId, relatedPlate, onChanged }: Options) {
     const [messages, setMessages] = useState<any[]>([]);
     const [partnerName, setPartnerName] = useState('');
+    const [partnerBadges, setPartnerBadges] = useState<string[]>([]);
     const [isBlockedByMe, setIsBlockedByMe] = useState(false);
     const [isBlockedByPartner, setIsBlockedByPartner] = useState(false);
 
@@ -37,7 +38,10 @@ export function useChatThread({ userId, partnerId, relatedPlate, onChanged }: Op
         if (!userId || !partnerId) return;
 
         api.getUserById(partnerId).then(
-            partner => setPartnerName(partner.displayName || 'Utilisateur'),
+            partner => {
+                setPartnerName(partner.displayName || 'Utilisateur');
+                setPartnerBadges(partner.badges ?? []);
+            },
             error => {
                 console.error('Error fetching partner:', error);
                 setPartnerName('Utilisateur');
@@ -85,5 +89,5 @@ export function useChatThread({ userId, partnerId, relatedPlate, onChanged }: Op
         onChanged?.(true);
     }, []);
 
-    return { messages, partnerName, isBlockedByMe, isBlockedByPartner, setIsBlockedByMe, reload, addPending };
+    return { messages, partnerName, partnerBadges, isBlockedByMe, isBlockedByPartner, setIsBlockedByMe, reload, addPending };
 }

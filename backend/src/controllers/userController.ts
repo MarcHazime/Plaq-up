@@ -3,6 +3,7 @@ import { prisma } from '../db';
 import { account, accountStore, displayName } from '../account';
 import { PSEUDO_MESSAGES } from '../account/pseudo';
 import * as Plate from '../domain/plate';
+import { badges } from '../badges';
 
 
 export const searchUser = async (req: Request, res: Response) => {
@@ -53,7 +54,7 @@ export const getUserById = async (req: Request, res: Response) => {
         }
 
         // What other Users may see: the pseudo if set, otherwise the primary Plate. Never the email or the other plates.
-        res.json({ id: user.id, createdAt: user.createdAt, displayName: displayName(user.pseudo, user.vehicles[0]?.plate) });
+        res.json({ id: user.id, createdAt: user.createdAt, displayName: displayName(user.pseudo, user.vehicles[0]?.plate), badges: await badges.publicOf(user.id) });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });
@@ -291,6 +292,39 @@ export const acceptTerms = async (req: Request, res: Response) => {
     try {
         if (!(await account().acceptTerms(req.params.id))) return res.status(404).json({ error: 'Utilisateur introuvable' });
         res.json({ message: 'Conditions acceptées' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const getBadges = async (req: Request, res: Response) => {
+    try {
+        const mine = await badges.mine(req.params.id);
+        if (!mine) return res.status(404).json({ error: 'Utilisateur introuvable' });
+        res.json(mine);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const updateBadgeSettings = async (req: Request, res: Response) => {
+    const { show, displayed } = req.body ?? {};
+    if (show !== undefined && typeof show !== 'boolean') return res.status(400).json({ error: 'Réglage invalide' });
+    if (displayed !== undefined && (!Array.isArray(displayed) || displayed.some((d: unknown) => typeof d !== 'string'))) {
+        return res.status(400).json({ error: 'Réglage invalide' });
+    }
+    try {
+        const result = await badges.updateSettings(req.params.id, { show, displayed });
+        if (result.ok) return res.json({ message: 'Réglage enregistré' });
+        const known = {
+            not_found: [404, 'Utilisateur introuvable'],
+            too_many: [400, 'Trois hauts faits au maximum'],
+            not_earned: [400, "Ce haut fait n'est pas encore obtenu"],
+        } as const;
+        const [status, error] = known[result.reason];
+        res.status(status).json({ error });
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Internal server error' });

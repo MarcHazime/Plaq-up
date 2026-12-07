@@ -46,4 +46,6 @@ export interface Progress {
     temporary: number;
     /** Distinct départements noted on the collected plates. */
     departments: string[];
+    photos: number;
+    notes: number;
 }
