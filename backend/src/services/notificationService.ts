@@ -19,7 +19,14 @@ export const sendPushNotification = async (pushToken: string, message: string, d
     try {
         const chunks = expo.chunkPushNotifications(messages);
         for (const chunk of chunks) {
-            await expo.sendPushNotificationsAsync(chunk);
+            const tickets = await expo.sendPushNotificationsAsync(chunk);
+            // Expo answers per message; a refusal (missing FCM credentials,
+            // unregistered device) only shows up here.
+            for (const ticket of tickets) {
+                if (ticket.status === 'error') {
+                    console.error('[push] refused by Expo:', ticket.message, JSON.stringify(ticket.details ?? {}));
+                }
+            }
         }
     } catch (error) {
         console.error('Error sending push notification:', error);

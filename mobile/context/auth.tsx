@@ -57,6 +57,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.replace('/(tabs)/search');
     };
 
+    // The push token can change or never have reached the server, so it is
+    // registered on every session start, not only at sign-in.
+    const registerPush = async (userId: string) => {
+        try {
+            const token = await registerForPushNotificationsAsync();
+            if (token) await api.updatePushToken(userId, token);
+        } catch (error) {
+            console.error('Error registering push token:', error);
+        }
+    };
+
     useEffect(() => {
         const loadSession = async () => {
             if (Platform.OS === 'web') {
@@ -72,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         setAuthToken(parsed.token);
                         setUser(parsed);
                         checkTerms(parsed.id);
+                        registerPush(parsed.id);
                     } else {
                         await SecureStore.deleteItemAsync('user');
                     }
@@ -96,16 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (Platform.OS !== 'web') {
             SecureStore.setItemAsync('user', JSON.stringify(userData)).catch(console.error);
 
-            // Register for push notifications
-            try {
-                const token = await registerForPushNotificationsAsync();
-                if (token) {
-                    // Update token in backend
-                    await api.updatePushToken(userData.id, token);
-                }
-            } catch (error) {
-                console.error('Error registering push token:', error);
-            }
+            await registerPush(userData.id);
         }
         router.replace('/(tabs)/search');
     };
