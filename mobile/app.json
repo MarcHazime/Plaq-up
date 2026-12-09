@@ -30,7 +30,8 @@
       "predictiveBackGestureEnabled": false,
       "usesCleartextTraffic": false,
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "package": "fr.plaqup.app",
       "googleServicesFile": "./google-services.json"
